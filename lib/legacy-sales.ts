@@ -126,5 +126,14 @@ export async function getLegacySalesHomeHtml(locale: SupportedLocale): Promise<s
   const raw = await fs.readFile(filePath, 'utf8');
   const body = extractBody(raw);
   const normalized = normalizeLegacyMarkup(body, locale);
-  return inlineLazySections(normalized, locale);
+  const html = await inlineLazySections(normalized, locale);
+  const testPaymentLink = process.env.PROSPERFACTORY_STRIPE_TEST_PAYMENT_LINK?.trim();
+  if (locale !== 'fr' || !testPaymentLink) return html;
+
+  if (!/^https:\/\/buy\.stripe\.com\/test_[a-zA-Z0-9]+$/.test(testPaymentLink)) {
+    throw new Error('PROSPERFACTORY_STRIPE_TEST_PAYMENT_LINK must be a Stripe test Payment Link.');
+  }
+  const paymentUrl = new URL(testPaymentLink);
+  paymentUrl.searchParams.set('client_reference_id', 'pf-ebook-fr');
+  return html.replaceAll('href="/fr/paiement"', `href="${paymentUrl.href}"`);
 }

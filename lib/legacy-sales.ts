@@ -9,6 +9,13 @@ const LEGACY_HOME_FILES: Record<SupportedLocale, string> = {
   de: path.join('de', 'index.html'),
 };
 
+const CHECKOUT_PATHS: Record<SupportedLocale, string> = {
+  en: '/payment',
+  fr: '/fr/paiement',
+  es: '/es/pago',
+  de: '/de/zahlung',
+};
+
 function extractBody(html: string): string {
   const lower = html.toLowerCase();
   const bodyOpen = lower.indexOf('<body');
@@ -127,23 +134,24 @@ export async function getLegacySalesHomeHtml(locale: SupportedLocale): Promise<s
   const body = extractBody(raw);
   const normalized = normalizeLegacyMarkup(body, locale);
   const html = await inlineLazySections(normalized, locale);
-  if (locale !== 'fr') return html;
-
   const testPaymentLink = process.env.PROSPERFACTORY_STRIPE_TEST_PAYMENT_LINK?.trim();
-  const paymentAnchor = 'href="/fr/paiement"';
+  const checkoutPath = CHECKOUT_PATHS[locale];
+  const paymentAnchor = `href="${checkoutPath}"`;
+  const reference = `pf-ebook-${locale}`;
 
   if (testPaymentLink) {
+    if (locale !== 'fr') return html;
     if (!/^https:\/\/buy\.stripe\.com\/test_[a-zA-Z0-9]+$/.test(testPaymentLink)) {
       throw new Error('PROSPERFACTORY_STRIPE_TEST_PAYMENT_LINK must be a Stripe test Payment Link.');
     }
     const paymentUrl = new URL(testPaymentLink);
-    paymentUrl.searchParams.set('client_reference_id', 'pf-ebook-fr');
+    paymentUrl.searchParams.set('client_reference_id', reference);
     return html.replaceAll(paymentAnchor, `href="${paymentUrl.href}"`);
   }
 
   if (process.env.PROSPERFACTORY_STRIPE_LIVE_SOURCE_ENABLED === 'true') {
     // Netlify forwards this query parameter through the existing 302 to Stripe.
-    return html.replaceAll(paymentAnchor, 'href="/fr/paiement?client_reference_id=pf-ebook-fr"');
+    return html.replaceAll(paymentAnchor, `href="${checkoutPath}?client_reference_id=${reference}"`);
   }
   return html;
 }
